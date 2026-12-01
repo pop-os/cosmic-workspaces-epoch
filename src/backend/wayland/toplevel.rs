@@ -33,6 +33,7 @@ impl ToplevelInfoHandler for AppData {
     ) {
         let info = self.toplevel_info_state.info(toplevel).unwrap();
         self.send_event(Event::UpdateToplevel(toplevel.clone(), info.clone()));
+        self.invalidate_capture_filter();
     }
 
     fn toplevel_closed(

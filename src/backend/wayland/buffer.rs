@@ -115,7 +115,8 @@ impl AppData {
         };
         let gbm_format = gbm::Format::try_from(format)?;
         //dbg!(format, modifiers);
-        let bo = if !modifiers.iter().all(|x| *x == gbm::Modifier::Invalid) {
+        let use_implict_modifier = modifiers.iter().all(|x| *x == gbm::Modifier::Invalid);
+        let bo = if !use_implict_modifier {
             gbm.create_buffer_object_with_modifiers::<()>(
                 width,
                 height,
@@ -135,7 +136,11 @@ impl AppData {
         let mut planes = Vec::new();
 
         let params = self.dmabuf_state.create_params(&self.qh)?;
-        let modifier = bo.modifier();
+        let modifier = if use_implict_modifier {
+            gbm::Modifier::Invalid
+        } else {
+            bo.modifier()
+        };
         for i in 0..bo.plane_count() as i32 {
             let plane_fd = bo.fd_for_plane(i)?;
             let plane_offset = bo.offset(i);

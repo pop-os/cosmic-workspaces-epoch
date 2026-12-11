@@ -81,6 +81,7 @@ pub enum Event {
     ToplevelCapabilities(
         Vec<zcosmic_toplevel_manager_v1::ZcosmicToplelevelManagementCapabilitiesV1>,
     ),
+    Closed,
 }
 
 #[derive(Debug)]

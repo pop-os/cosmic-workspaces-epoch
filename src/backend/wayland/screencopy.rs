@@ -3,6 +3,7 @@ use cosmic::cctk::screencopy::{
     ScreencopyFrameData, ScreencopyFrameDataExt, ScreencopyHandler, ScreencopySessionData,
     ScreencopySessionDataExt, ScreencopyState,
 };
+use cosmic::cctk::wayland_client::protocol::wl_output;
 use cosmic::cctk::wayland_client::{Connection, QueueHandle, WEnum};
 use cosmic::cctk::{self};
 use cosmic::iced::platform_specific::shell::subsurface_widget::{
@@ -72,7 +73,9 @@ impl ScreencopySession {
                 capture: Arc::downgrade(capture),
             },
         );
-        conn.flush().unwrap();
+        if let Err(err) = conn.flush() {
+            log::error!("Failed to flush the Wayland connection: {}", err);
+        }
     }
 }
 
@@ -185,7 +188,10 @@ impl ScreencopyHandler for AppData {
             height: front.size.1,
             transform: match frame.transform {
                 WEnum::Value(value) => value,
-                WEnum::Unknown(value) => panic!("invalid capture transform: {}", value),
+                WEnum::Unknown(value) => {
+                    log::warn!("invalid capture transform: {}", value);
+                    wl_output::Transform::Normal
+                }
             },
             #[cfg(feature = "no-subsurfaces")]
             image: cosmic::widget::image::Handle::from_rgba(

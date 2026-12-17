@@ -18,7 +18,7 @@ use cctk::workspace::WorkspaceState;
 use cosmic::cctk;
 use cosmic::iced::futures::channel::mpsc;
 use cosmic::iced::futures::executor::{ThreadPool, block_on};
-use cosmic::iced::futures::{FutureExt, SinkExt};
+use cosmic::iced::futures::{FutureExt, SinkExt, StreamExt, stream};
 use cosmic::iced::{self};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -53,7 +53,7 @@ pub fn subscription(conn: Connection) -> iced::Subscription<Event> {
         WaylandSubscription(conn.clone()),
         |WaylandSubscription(conn)| {
             let conn = conn.clone();
-            async { start(conn) }.flatten_stream()
+            async { start(conn).chain(stream::once(async { Event::Closed })) }.flatten_stream()
         },
     )
 }
@@ -277,7 +277,13 @@ impl ShmHandler for AppData {
 fn start(conn: Connection) -> mpsc::Receiver<Event> {
     let (sender, receiver) = mpsc::channel(20);
 
-    let (globals, event_queue) = registry_queue_init(&conn).unwrap();
+    let (globals, event_queue) = match registry_queue_init(&conn) {
+        Ok(ok) => ok,
+        Err(err) => {
+            log::error!("Failed to get the Wayland globals: {}", err);
+            return receiver;
+        }
+    };
     let qh = event_queue.handle();
 
     let dmabuf_state = DmabufState::new(&globals, &qh);
@@ -335,7 +341,10 @@ fn start(conn: Connection) -> mpsc::Receiver<Event> {
             .unwrap();
 
         loop {
-            event_loop.dispatch(None, &mut app_data).unwrap();
+            if let Err(err) = event_loop.dispatch(None, &mut app_data) {
+                log::error!("Wayland connection lost: {}", err);
+                break;
+            }
         }
     });
 

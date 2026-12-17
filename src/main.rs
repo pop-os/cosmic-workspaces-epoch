@@ -372,8 +372,10 @@ impl App {
     }
 
     fn send_wayland_cmd(&self, cmd: backend::Cmd) {
-        if let Some(sender) = self.wayland_cmd_sender.as_ref() {
-            sender.send(cmd).unwrap();
+        if let Some(sender) = self.wayland_cmd_sender.as_ref()
+            && let Err(err) = sender.send(cmd)
+        {
+            log::error!("Failed to send a command to the Wayland thread: {}", err);
         }
     }
 
@@ -787,6 +789,10 @@ impl Application for App {
                     }
                     backend::Event::ToplevelCapabilities(capabilities) => {
                         self.toplevel_capabilities = capabilities;
+                    }
+                    backend::Event::Closed => {
+                        log::error!("Wayland thread ended, exiting");
+                        std::process::exit(1);
                     }
                 }
             }
